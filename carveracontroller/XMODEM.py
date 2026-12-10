@@ -1091,6 +1091,16 @@ class XMODEM:
                     error_count += 1
 
             char = self.getc(1, timeout)
+            # Skip stray bytes already buffered ahead of the first packet, e.g. the
+            # tail of a "?" status reply that raced pauseStream(). Counting each byte
+            # as an error (and answering each with another CRC request) aborted the
+            # download after ~10 bytes of junk: "Download file error!".
+            skipped = 0
+            while char is not None and char not in (SOH, STX, CAN) and skipped < 4096:
+                skipped += 1
+                char = self.getc(1, timeout)
+            if skipped:
+                self.log.info("recv: skipped %d stray bytes before start of transfer", skipped)
             if char is None:
                 self.log.warn("recv error: getc timeout in start sequence")
                 error_count += 1

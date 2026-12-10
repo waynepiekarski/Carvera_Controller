@@ -26,7 +26,7 @@ def _packet(modem, sequence, payload):
     return bytes(header + data + checksum)
 
 
-def _receive_legacy(advertised_payload, received_payload, local_md5="", advertised_md5=None):
+def _receive_legacy(advertised_payload, received_payload, local_md5="", advertised_md5=None, prefix=b""):
     transport = BytesIO()
     writes = []
 
@@ -40,6 +40,7 @@ def _receive_legacy(advertised_payload, received_payload, local_md5="", advertis
     modem = XMODEM(getc, putc, "xmodem8k")
     if advertised_md5 is None:
         advertised_md5 = hashlib.md5(advertised_payload).hexdigest().encode()
+    transport.write(prefix)
     transport.write(_packet(modem, 0, advertised_md5))
     if received_payload:
         transport.write(_packet(modem, 1, received_payload))
@@ -84,6 +85,18 @@ def test_legacy_accepts_matching_md5():
     assert output == payload
     assert writes == [CRC, ACK, ACK, ACK]
     assert modem.deferred_download_md5 is None
+
+
+def test_legacy_skips_stray_bytes_before_first_packet():
+    # Tail of a "?" status reply left in the socket when the download starts.
+    payload = b"G0 X1 Y2\nM2\n"
+    junk = b":-2.0000,-2.0000,-2.0000,0.5000,0.0000|WPos:358.1580,232.5680|PWM:0.000>\n"
+
+    result, output, writes, modem = _receive_legacy(payload, payload, prefix=junk)
+
+    assert result is not None and result > 0
+    assert output == payload
+    assert writes == [CRC, ACK, ACK, ACK]
 
 
 def test_legacy_short_circuits_when_uppercase_local_md5_matches():
