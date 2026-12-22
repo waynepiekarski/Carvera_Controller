@@ -556,6 +556,7 @@ class ActionState:
     show_upload: bool = False
     show_upload_and_use: bool = False
     show_use_as_job: bool = False
+    show_run_here: bool = False
     show_download: bool = False
     show_edit: bool = False
     show_rename: bool = False
@@ -621,6 +622,7 @@ def compute_action_state(
             show_preview=job_file,
             show_upload=single_file and machine_idle,
             show_upload_and_use=job_file and machine_idle,
+            show_run_here=job_file and machine_idle,
             show_edit=single_file and is_plain_gcode_name(selected_name),
             show_rename=single_item,
             show_delete=selected_count > 0,
@@ -649,6 +651,7 @@ def compute_action_state(
     job_file = single_file and is_job_file(selected_name)
     return ActionState(
         show_use_as_job=job_file,
+        show_run_here=job_file and machine_idle,
         show_download=single_file and machine_idle,
         show_edit=single_file and machine_idle and selected_is_editable_gcode,
         show_rename=single_item,

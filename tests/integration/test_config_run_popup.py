@@ -279,3 +279,34 @@ def test_start_from_current_position_skips_the_moves_before_play(kivy_app, monke
         popup.cbx_startline.active = False
         popup.clear_start_here()
         pump_frames(1)
+
+
+def test_run_here_plays_the_file_once_it_has_loaded(kivy_app, connected_idle_state, monkeypatch, tmp_path):
+    import time
+
+    from tests.integration.conftest import load_gcode_file
+
+    root = kivy_app.session
+    sent = []
+    monkeypatch.setattr(root.controller, "executeCommand", lambda cmd, *a, **k: sent.append(cmd.strip()))
+    gcode = tmp_path / "probe.nc"
+    gcode.write_text("G21 G90 G54\nM466 Z-12 S2\nM2\n")
+    try:
+        # A pending Run here request for this file: played as soon as it has loaded, from where the head is
+        root.selected_remote_filename = "/sd/gcodes/probe.nc"
+        root._run_here_pending = ("probe.nc", time.time())
+        load_gcode_file(kivy_app, str(gcode))
+        assert sent == ["play /sd/gcodes/probe.nc"], sent
+        assert root._run_here_pending is None
+        assert root.coord_config["start_here"]["active"] is False
+
+        # Loading a different file drops the request, and so does a stale one: nothing is played
+        for pending in (("other.nc", time.time()), ("probe.nc", time.time() - 3600)):
+            sent.clear()
+            root._run_here_pending = pending
+            load_gcode_file(kivy_app, str(gcode))
+            assert sent == [], sent
+            assert root._run_here_pending is None
+    finally:
+        root._run_here_pending = None
+        root.selected_remote_filename = ""

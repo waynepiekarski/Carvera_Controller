@@ -428,6 +428,20 @@ class FileBrowserPopup(ModalView):
         makera.check_upload_and_select()
         self.dismiss()
 
+    def on_upload_and_run_here(self):
+        makera = _makera()
+        if makera is None:
+            return
+        makera.run_file_here(from_device=True)
+        self.dismiss()
+
+    def on_run_here(self):
+        makera = _makera()
+        if makera is None:
+            return
+        makera.run_file_here(from_device=False)
+        self.dismiss()
+
     def on_use_as_job(self):
         makera = _makera()
         if makera is None:
@@ -1202,6 +1216,8 @@ class FileBrowserPopup(ModalView):
                     tour_id="file_upload_select_btn",
                 )
             )
+        if state.show_run_here and self.location == LOCATION_DEVICE:
+            bar.add_widget(self._run_here_btn(tr._("Upload & run here"), self.on_upload_and_run_here))
         if state.show_upload:
             bar.add_widget(
                 self._footer_btn(
@@ -1231,6 +1247,8 @@ class FileBrowserPopup(ModalView):
                     primary=state.primary == "use_as_job",
                 )
             )
+        if state.show_run_here and self.location != LOCATION_DEVICE:
+            bar.add_widget(self._run_here_btn(tr._("Run here"), self.on_run_here))
         if state.show_download:
             bar.add_widget(
                 self._footer_btn(
@@ -1260,6 +1278,17 @@ class FileBrowserPopup(ModalView):
                     destructive=True,
                 )
             )
+
+    def _run_here_btn(self, text, callback):
+        return self._footer_btn(
+            text,
+            callback,
+            icon="data/axis-arrow.png",
+            tooltip=tr._(
+                "Load the file and play it right away from where the head is now, as Start From Current "
+                "Position does: no lift to the clearance height and no move to the path origin first"
+            ),
+        )
 
     def _footer_btn(self, text, callback, *, icon="", primary=False, destructive=False, tooltip="", tour_id=""):
         btn = PopupActionButton(

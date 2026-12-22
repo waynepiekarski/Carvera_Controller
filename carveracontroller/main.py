@@ -5663,7 +5663,41 @@ class MachineSession(RelativeLayout):
 
         Clock.schedule_once(load_file_delayed, 0.1)
 
+    # How long a Run here request waits for its file to load before it lapses (upload, download, parse)
+    RUN_HERE_TIMEOUT = 120.0
+
+    def run_file_here(self, from_device):
+        """File browser Run here: select the file as usual (uploading it first from this device), then
+        play it with Start From Current Position as soon as it has loaded (see _run_here_after_load)."""
+        if from_device:
+            path = self.file_popup.selected_device_file
+            self.check_upload_and_select()
+        else:
+            path = self.file_popup.selected_machine_file
+            self.check_and_download()
+        if path and is_job_file(os.path.basename(os.path.normpath(path))):
+            self._run_here_pending = (os.path.basename(os.path.normpath(path)), time.time())
+
+    def _run_here_after_load(self):
+        """Called when a file has loaded: play it if a Run here request for it is waiting. Any other
+        load drops the request, so a request whose own load failed can't run a later one."""
+        pending, self._run_here_pending = getattr(self, "_run_here_pending", None), None
+        if pending is None:
+            return
+        name, requested = pending
+        remote = self.selected_remote_filename or ""
+        if (
+            os.path.basename(os.path.normpath(remote)) != name
+            or time.time() - requested > self.RUN_HERE_TIMEOUT
+            or self.state != "Idle"
+            or self.playing
+        ):
+            return
+        self.coord_popup.set_config("start_here", "active", True)
+        self.play(remote, None)
+
     def check_upload_and_select(self):
+        self._run_here_pending = None
         filepath = self.file_popup.selected_device_file
         if not filepath or os.path.isdir(filepath):
             return
@@ -5682,6 +5716,7 @@ class MachineSession(RelativeLayout):
 
     # -----------------------------------------------------------------------
     def view_local_file(self):
+        self._run_here_pending = None
         filepath = self.file_popup.selected_device_file
         if not filepath or os.path.isdir(filepath):
             return
@@ -5703,6 +5738,7 @@ class MachineSession(RelativeLayout):
 
     # -----------------------------------------------------------------------
     def check_and_download(self):
+        self._run_here_pending = None
         remote_path = self.file_popup.selected_machine_file
         if not remote_path or not is_job_file(os.path.basename(remote_path)):
             return
@@ -11031,6 +11067,7 @@ class MachineSession(RelativeLayout):
 
     def load_end(self, *args):
         if self.load_canceled:
+            self._run_here_pending = None
             self.gcode_viewer.load_array([], True)
             self.gcode_cannot_visualise = False
             self.clear_selection()
@@ -11112,6 +11149,8 @@ class MachineSession(RelativeLayout):
 
         # Scroll to top of program that we just loaded
         self.gcode_rv.scroll_y = 1
+
+        self._run_here_after_load()
 
     # -----------------------------------------------------------------------
     def first_page(self):

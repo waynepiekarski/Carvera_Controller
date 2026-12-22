@@ -2046,3 +2046,26 @@ def test_file_browser_editor_popup_follows_theme_and_unbinds_on_dismiss():
         if created_app:
             app.dispatch("on_stop")
             App._running_app = None
+
+
+def test_action_state_run_here_needs_an_idle_machine_and_a_job_file():
+    def state(location, idle, name="probe.nc", is_file=True):
+        return compute_action_state(
+            location=location,
+            firmware_mode=False,
+            ios=False,
+            machine_connected=True,
+            machine_idle=idle,
+            selected_is_file=is_file,
+            selected_count=1,
+            multi_select_mode=False,
+            selected_name=name,
+        )
+
+    for location in (LOCATION_DEVICE, LOCATION_MACHINE):
+        assert state(location, True).show_run_here is True
+        assert state(location, False).show_run_here is False
+        assert state(location, True, name="notes.txt").show_run_here is False
+        assert state(location, True, name="gcodes", is_file=False).show_run_here is False
+        # (it never becomes the default action, so a double-click still only selects)
+        assert state(location, True).primary != "run_here"
