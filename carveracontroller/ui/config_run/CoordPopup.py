@@ -258,6 +258,12 @@ class CoordPopup(ModalView):
             self.lb_zprobe.text = tr._(" (5, 5) from Work Origin")
         if self.lb_leveling and not self.lb_leveling.text:
             self.lb_leveling.text = tr._(" X Points: 10, Y Points: 10, Height: 5")
+        if self.lb_start_here and not self.lb_start_here.text:
+            self.lb_start_here.text = tr._(
+                "Play the file from where the head is now: no lift to the clearance height and no move "
+                "to the path origin first. For programs that start from a position you jogged to, such "
+                "as 3D probing. Turns off after one run."
+            )
 
     def _bind_setup_cards(self):
         if self._cards_bound:
@@ -266,6 +272,8 @@ class CoordPopup(ModalView):
         self.cbx_margin.bind(active=self._on_margin_checkbox)
         self.cbx_zprobe.bind(active=self._on_zprobe_checkbox)
         self.cbx_leveling.bind(active=self._on_leveling_checkbox)
+        self.cbx_start_here.bind(active=self._on_start_here_checkbox)
+        self.cbx_startline.bind(active=self._on_startline_checkbox)
         self.btn_origin.bind(on_release=self._open_origin)
         self.btn_zprobe.bind(on_release=self._open_zprobe)
         self.btn_leveling.bind(on_release=self._open_leveling)
@@ -279,6 +287,27 @@ class CoordPopup(ModalView):
 
     def _on_leveling_checkbox(self, _checkbox, active):
         self.on_leveling_checkbox(active)
+
+    def _on_start_here_checkbox(self, _checkbox, active):
+        self.set_config("start_here", "active", active)
+        if active:
+            # These all move the head before the file starts, so they can't run with it (their cards
+            # are disabled while it's on). Leveling first, so turning Z probe off doesn't warn.
+            self.cbx_leveling.active = False
+            self.cbx_zprobe.active = False
+            self.cbx_margin.active = False
+            self.cbx_startline.active = False
+
+    def _on_startline_checkbox(self, _checkbox, active):
+        # (Resume File can also be turned on from outside the dialog: never both)
+        if active:
+            self.clear_start_here()
+
+    def clear_start_here(self):
+        """Turn Start From Current Position off again: it only applies to the run it was set for."""
+        self.config["start_here"]["active"] = False
+        if getattr(self, "cbx_start_here", None) is not None:
+            self.cbx_start_here.active = False
 
     def _open_origin(self, *_args):
         self.origin_popup.open()
@@ -468,6 +497,7 @@ class CoordPopup(ModalView):
         self.cbx_margin.active = self.config["margin"]["active"]
         self.cbx_leveling.active = self.config["leveling"]["active"]
         self.cbx_zprobe.active = self.config["zprobe"]["active"]
+        self.cbx_start_here.active = self.config["start_here"]["active"]
         # init zprobe popup
         self.zprobe_popup.cbx_origin1.active = self.config["zprobe"]["origin"] == 1
         self.zprobe_popup.cbx_origin2.active = self.config["zprobe"]["origin"] == 2

@@ -223,3 +223,59 @@ def test_extout_switch_enables_when_firmware_flags_are_set_off_ui_thread(kivy_ap
         kivy_app.session.model = model
         kivy_app.session.is_community_firmware = community
         kivy_app.session.fw_version_digitized = firmware
+
+
+def test_start_from_current_position_skips_the_moves_before_play(kivy_app, monkeypatch):
+    from carveracontroller.CNC import CNC
+
+    root = kivy_app.root
+    popup = root.coord_popup
+    sent = []
+    monkeypatch.setattr(root.controller, "executeCommand", lambda cmd, *a, **k: sent.append(cmd.strip()))
+    # A program at X10-20 Y10-20 with the head outside it: a normal Play goes to the path origin
+    for key, value in {"xmin": 10.0, "xmax": 20.0, "ymin": 10.0, "ymax": 20.0, "wx": 0.0, "wy": 0.0}.items():
+        monkeypatch.setitem(CNC.vars, key, value)
+    try:
+        popup.mode = "Run"
+        popup.load_config()
+        pump_frames(2)
+        assert "Start From Current Position" in popup.ids.start_here_card.title_text
+        assert popup.lb_start_here.text
+        assert popup.cbx_start_here.active is False
+
+        root.play("/sd/gcodes/probe.nc", None)
+        assert any(c.startswith("buffer G90 G53 G0 Z") for c in sent)
+        assert any(c.startswith("buffer M495 ") and "P1" in c for c in sent)
+
+        # Turning it on turns off everything else that moves the head first, and disables it
+        popup.cbx_margin.active = True
+        popup.cbx_leveling.active = True  # (also turns on Z probe)
+        popup.cbx_startline.active = True
+        popup.cbx_start_here.active = True
+        pump_frames(1)
+        assert popup.cbx_start_here.active is True
+        for name in ("margin", "zprobe", "leveling"):
+            assert root.coord_config[name]["active"] is False
+            assert popup.ids[name + "_card"].section_disabled is True
+        assert popup.cbx_startline.active is False
+        assert popup.ids.resume_card.section_disabled is True
+        assert root.coord_config["start_here"]["active"] is True
+
+        sent.clear()
+        root.play("/sd/gcodes/probe.nc", None)
+        assert sent and sent[-1].startswith("play /sd/gcodes/probe.nc")
+        assert not [c for c in sent if "G53" in c or "M495" in c or "M496" in c], sent
+        # One run only
+        assert root.coord_config["start_here"]["active"] is False
+        assert popup.cbx_start_here.active is False
+        pump_frames(1)
+        assert popup.ids.margin_card.section_disabled is False
+
+        # Resume File turned on from outside the dialog turns it off too
+        popup.cbx_start_here.active = True
+        popup.cbx_startline.active = True
+        assert root.coord_config["start_here"]["active"] is False
+    finally:
+        popup.cbx_startline.active = False
+        popup.clear_start_here()
+        pump_frames(1)

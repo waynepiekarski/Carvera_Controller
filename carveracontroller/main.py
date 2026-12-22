@@ -3251,6 +3251,10 @@ class MachineSession(RelativeLayout):
             "origin": {"anchor": 1, "x_offset": 0.0, "y_offset": 0.0},
             "margin": {"active": False},
             "zprobe": {"active": False, **load_zprobe_settings()},
+            # Play the file from where the head is: no lift to the clearance height and no move to the
+            # path origin first. For programs that start from a position jogged to by hand, such as 3D
+            # probing cycles. Applies to one run only: play() turns it back off.
+            "start_here": {"active": False},
             "leveling": {
                 "active": False,
                 "x_points": 5,
@@ -4394,11 +4398,16 @@ class MachineSession(RelativeLayout):
         # stop review play first
         self.gcode_playing = False
         self.gcode_viewer.dynamic_display = False
-        # Always start from the clearance height: M495 is not sent for every program (e.g. none
-        # without feed moves, or inside the path area without margin, Z probe or leveling)
-        self.controller.liftToClearance(buffer=True)
+        start_here = self.coord_config["start_here"]["active"]
+        if start_here:
+            # Start From Current Position: none of the moves below, only for this run
+            self.coord_popup.clear_start_here()
+        else:
+            # Always start from the clearance height: M495 is not sent for every program (e.g. none
+            # without feed moves, or inside the path area without margin, Z probe or leveling)
+            self.controller.liftToClearance(buffer=True)
         # apply and play
-        self.apply(True)
+        self.apply(True, moves=not start_here)
         # play file
         CNC.vars["playedseconds"] = 0
         if start_line:
@@ -4408,13 +4417,17 @@ class MachineSession(RelativeLayout):
             self.controller.playCommand(file_name, has_ocodes=self.file_has_ocodes)
 
     # -----------------------------------------------------------------------
-    def apply(self, buffer=False):
+    def apply(self, buffer=False, moves=True):
+        """Send the job setup before playing: margin, Z probe, auto leveling, and the move to the path
+        origin. With moves=False only the 4th axis WCS rotation is cleared, and the head stays put."""
         if tutorial_blocks_motion():
             return
         app = App.get_running_app()
 
         if self.has_4axis:
             self.controller.wcsClearRotation()
+        if not moves:
+            return
 
         goto_origin = False
         apply_margin = self.coord_config["margin"]["active"]

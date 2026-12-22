@@ -1,0 +1,1 @@
+Config and Run has a new "Start From Current Position" option that plays the file from where the head is, without the lift to the clearance height or the move to the path origin first, for programs that start from a jogged position such as 3D probing. It turns off after one run.

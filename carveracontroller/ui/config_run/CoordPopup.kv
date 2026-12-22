@@ -150,6 +150,8 @@
     cbx_margin: margin_card.checkbox
     cbx_zprobe: zprobe_card.checkbox
     cbx_leveling: leveling_card.checkbox
+    cbx_start_here: start_here_card.checkbox
+    lb_start_here: start_here_card.summary_label
     cbx_startline: resume_card.checkbox
     txt_startline: resume_card.line_input
 
@@ -411,21 +413,30 @@
                         dot_rgba: app.theme.map_work_area
                         show_summary: False
                         show_config: False
-                        section_disabled: (root.mode != 'Run' and root.mode != 'Margin') or app.session.lasering
+                        section_disabled: (root.mode != 'Run' and root.mode != 'Margin') or app.session.lasering or (root.mode == 'Run' and start_here_card.checkbox.active)
                     CoordSetupCard:
                         id: zprobe_card
                         title_text: tr._(' Auto Z Probe')
                         dot_rgba: app.theme.map_zprobe
-                        section_disabled: (root.mode != 'Run' and root.mode != 'ZProbe' and root.mode != 'Leveling') or app.session.lasering
+                        section_disabled: (root.mode != 'Run' and root.mode != 'ZProbe' and root.mode != 'Leveling') or app.session.lasering or (root.mode == 'Run' and start_here_card.checkbox.active)
                         summary_blocked: (root.mode != 'Run' and root.mode != 'ZProbe' and root.mode != 'Leveling') or app.session.lasering
                         config_blocked: (root.mode != 'Run' and root.mode != 'ZProbe' and root.mode != 'Leveling') or app.session.lasering or app.session.has_4axis
                     CoordSetupCard:
                         id: leveling_card
                         title_text: tr._(' Auto Leveling')
                         dot_rgba: app.theme.map_leveling
-                        section_disabled: (root.mode != 'Run' and root.mode != 'Leveling') or app.session.has_4axis or app.session.lasering
+                        section_disabled: (root.mode != 'Run' and root.mode != 'Leveling') or app.session.has_4axis or app.session.lasering or (root.mode == 'Run' and start_here_card.checkbox.active)
                         summary_blocked: (root.mode != 'Run' and root.mode != 'Leveling') or app.session.has_4axis
                         config_blocked: (root.mode != 'Run' and root.mode != 'Leveling') or app.session.has_4axis
+                    CoordSetupCard:
+                        id: start_here_card
+                        title_text: tr._(" Start From Current Position")
+                        show_dot: False
+                        icon: 'data/axis-arrow.png'
+                        show_summary: True
+                        show_config: False
+                        collapsed: root.mode != 'Run'
+                        section_disabled: resume_card.checkbox.active
                     CoordSetupCard:
                         id: resume_card
                         title_text: tr._(" Resume File")
@@ -435,6 +446,7 @@
                         show_config: False
                         show_line_field: True
                         collapsed: root.mode != 'Run'
+                        section_disabled: start_here_card.checkbox.active
         BoxLayout:
             size_hint_y: None
             height: dp(44)
